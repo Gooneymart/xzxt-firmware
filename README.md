@@ -307,6 +307,23 @@ custom-0 opcode (0x0B)
      └──────────────► Verilator
 ```
 
+### `custom-0` encoding contract
+
+`src/custom.rs` is the canonical field definition for instruction word emitters.
+Its helpers return `None` for invalid registers, reserved fields, and
+out-of-range SUBREG lanes.
+
+| `funct3` | Instruction | Encoding and constraints |
+| --- | --- | --- |
+| `000` | UPDFLAG | `funct7 = (op_id << 2) | width_code`; `rd=x0`. Width codes `00/01/10/11` mean 8/16/32/64 bits. Operation IDs `0..13`: ADD, ADC, SUB, SBB, AND, OR, XOR, INC, DEC, SHL, SHR, SAR, ROL, ROR. INC and DEC require `rs2=x0`. |
+| `001` | EVALCOND | Condition ID is `funct7[6:2]`, `funct7[1:0]=00`, `rs1=rs2=x0`, and `rd!=x0`. IDs `0..15`: O, NO, B, AE, E, NE, BE, A, S, NS, P, NP, L, GE, LE, GT. GE is ID 13. Writes 0 or 1 to `rd` and preserves flags. |
+| `010` | SUBREG | `funct7[6:2]=0`; width in `funct7[1:0]`; `rs2[4:3]=00`; lane in `rs2[2:0]`; `rd!=x0`. Valid lanes are 0..7, 0..3, 0..1, or 0 for 8/16/32/64-bit widths. Zero-extends the selected lane and preserves flags. |
+
+The flag CSR is `0x7C0`: CF=0, PF=2, AF=4, ZF=6, SF=7, OF=11. Shift and
+rotate counts are `(rs2[5:0] % width_bits)`; an effective count of zero
+preserves the operand and flags. Reserved encodings and invalid lanes are
+illegal.
+
 ---
 
 ## Build and Rebuild
